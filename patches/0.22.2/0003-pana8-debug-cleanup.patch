@@ -1,0 +1,34 @@
+diff --git a/libraw/libraw_internal.h b/libraw/libraw_internal.h
+index f530158..27d5b99 100644
+--- a/libraw/libraw_internal.h
++++ b/libraw/libraw_internal.h
+@@ -159,7 +159,7 @@ typedef struct
+ 	uint16_t tag40a[17], tag40b[17], tag41[17];
+ 	uint16_t stripe_count; // 0x42
+ 	uint16_t tag43;
+-	uint16_t stripe_total; // 0x44 total entry count (multi-segment if > stripe_count)
++	uint16_t stripe_total; // 0x44 实际条目总数（>= stripe_count 时为多段布局）
+ 	INT64	 stripe_offsets[8]; //0x44
+ 	uint16_t stripe_left[8]; // 0x45
+ 	uint32_t stripe_compressed_size[8]; //0x46
+diff --git a/src/decoders/pana8.cpp b/src/decoders/pana8.cpp
+index f7aa204..8ec569a 100644
+--- a/src/decoders/pana8.cpp
++++ b/src/decoders/pana8.cpp
+@@ -105,15 +105,12 @@ void pana8_bufio_t::refill(uint32_t newoffset)
+ 
+ void LibRaw::panasonicC8_load_raw()
+ {
+-	fprintf(stderr, "[libraw] C8 multi-segment decoder active (stripes=%u/%u)\n",
+-			libraw_internal_data.unpacker_data.pana8.stripe_count,
+-			libraw_internal_data.unpacker_data.pana8.stripe_total);
+ 	int errs = 0;
+ 	INT64 fsz = libraw_internal_data.internal_data.input->size();
+ 	pana8_tags_t &pana8 = libraw_internal_data.unpacker_data.pana8;
+ 	const int total =
+ 		MIN(PANA8_MAX_STRIPES, (int)MAX(pana8.stripe_total, (uint16_t)pana8.stripe_count));
+-	// 0x42 = stripes per vertical segment; total > this means multi-segment layout
++	// 0x42 = 每段水平分条数；总条目数 > 该值时视为多段（垂直拼接）布局
+ 	const int per_seg = pana8.stripe_count ? (int)pana8.stripe_count : total;
+ 	if (total > PANA8_MAX_STRIPES) errs++;
+ 	unsigned row_cursor = 0;
